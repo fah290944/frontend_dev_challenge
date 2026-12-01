@@ -30,6 +30,14 @@ Formatting used the UTC hour directly, and the filter compared only the day of t
 
 Catalog navigation passed a `DealModel`, but a deep link supplies a query ID. The details page now accepts the existing model when it matches the route ID and fetches by ID for links. While a request is pending it shows progress. A failed request can be retried, and a malformed ID is handled without a cast exception. Each route has its own controller so a link can open over another details page. Requiring the home feed to supply every linked deal would fail to open items on unloaded pages. The tests exercise lookup, retry, analytics attribution, adding the linked deal to the bag, and returning to it after opening a second link.
 
+## F-1 · Live flash-sale countdowns
+
+The flash rail, deal cards, and details page read the same absolute deadline from the deal model. Mounted countdowns share one presentation timer. Each tick rebuilds the countdown labels. Card and button interaction changes only when the sale expires, at which point the label displays `Expired`. The countdown derives remaining time from the deadline on every tick, so missed ticks do not extend the sale. Positive partial seconds round up so the label never displays `00:00` for a deal that can still be added.
+
+The bag checks deadlines when adding items and before starting checkout. It schedules one timer for its nearest expiry so it can remove expired lines and show a notice even while no deal screen is open. Multiple lines due at the same time share a notice. A checkout already submitted keeps its original request snapshot. Per-card periodic timers were considered and rejected because they would multiply scheduled callbacks and tie expiry to which cards happen to be mounted.
+
+Unit tests cover formatting and exact-deadline rejection. Widget tests drive 100 mounted countdowns and verify that a normal tick changes the labels without rebuilding the cards, then check that expiry disables them. A fake clock also verifies timed bag removal, quantity updates, and expiry notices. The rebuild check is automated. Frame and memory profiling for this feature is pending.
+
 ## Design questions
 
 **Q1.** A GetX controller is initialized and closed by dependency registration and route ownership. A widget's `State` is created, updated, and disposed by Flutter when its element changes. RES-102 belongs to widget disposal because the timer updates widget state. RES-103 belongs to controller closure because its worker subscribes to a session-wide service.

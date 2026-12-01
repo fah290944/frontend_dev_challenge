@@ -19,7 +19,19 @@ Future<void> main() async {
 Future<void> initDependencies() async {
   await Get.putAsync(() => FakeApiService().init(), permanent: true);
   Get.put(AnalyticsService(), permanent: true);
-  Get.put(CartService(), permanent: true);
+  Get.put(
+    CartService(onFlashDealsExpired: (deals) {
+      final message = deals.length == 1
+          ? '${deals.single.name} was removed from your bag.'
+          : '${deals.length} expired deals were removed from your bag.';
+      Get.snackbar(
+        'Flash sale expired',
+        message,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }),
+    permanent: true,
+  );
   Get.lazyPut(() => DealRepo(api: Get.find()), fenix: true);
   Get.lazyPut(() => StoreRepo(api: Get.find()), fenix: true);
   Get.lazyPut(() => OrderRepo(api: Get.find()), fenix: true);

@@ -85,8 +85,7 @@ class DealDetailsController extends GetxController {
 
   void addToCart() {
     final deal = this.deal;
-    if (deal == null) return;
-    cartService.add(deal);
+    if (deal == null || !cartService.add(deal)) return;
     Get.snackbar(
       'Added to bag',
       '${deal.name} — pick up ${deal.pickupWindow.label}',

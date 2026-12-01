@@ -66,6 +66,9 @@ class DealModel {
 
   bool get isFlashSale => flashSaleEndsAt != null;
 
+  bool flashSaleExpiredAt(DateTime now) =>
+      flashSaleEndsAt?.isAfter(now) == false;
+
   int get discountPercent =>
       originalPrice <= 0 ? 0 : (100 - (price / originalPrice * 100)).round();
 }
