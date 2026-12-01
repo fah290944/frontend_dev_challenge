@@ -26,7 +26,15 @@ abstract class Routes {
 
   /// Deep links look like: rescu://open/deal?id=42&source=push
   static String dealRoute(int id, {String source = 'unknown'}) =>
-      '$deal?id=$id&source=$source';
+      Uri(path: deal, queryParameters: {'id': '$id', 'source': source})
+          .toString();
+
+  static String? dealDeepLink(Uri uri) {
+    if (uri.scheme != 'rescu' || uri.host != 'open' || uri.path != deal) {
+      return null;
+    }
+    return Uri(path: deal, query: uri.hasQuery ? uri.query : null).toString();
+  }
 
   static final pages = <GetPage<dynamic>>[
     GetPage(
@@ -37,9 +45,8 @@ abstract class Routes {
     ),
     GetPage(
       name: deal,
-      page: () => const DealDetailsScreen(),
-      binding: DealDetailsBinding(),
-      middlewares: [ScreenViewMiddleware()],
+      page: () => const DealDetailsScreen(tag: 'deal-details'),
+      middlewares: [ScreenViewMiddleware(), DealDetailsRouteScope()],
     ),
     GetPage(
       name: search,

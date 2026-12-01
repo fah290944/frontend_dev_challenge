@@ -1,0 +1,47 @@
+# Rescu bug fixes
+
+## RES-101 · Search results arrive out of order
+
+Every request could overwrite the results and clear the loading flag, even after a newer query was typed. The controller now gives each query a sequence number and only applies the current request's result and loading state. Clearing the field invalidates pending requests immediately. Debouncing would reduce traffic but would still allow an earlier request to finish last, so it was left out. The test completes requests in reverse order and clears the query while a request is pending.
+
+## RES-102 · Countdown updates after leaving My orders
+
+The widget started a periodic timer without retaining or cancelling it. Its `State` now owns the timer and cancels it on disposal. Checking `mounted` in the callback would stop the exception while leaving the timer running. The widget test removes the countdown and advances the test clock past several ticks.
+
+## RES-103 · Closed details screens keep requesting availability
+
+The cart service lives for the session. Its subscription kept old details controllers alive because the `Worker` returned by `ever` was discarded. Each controller now disposes its worker on close. Availability requests also check the controller lifecycle and request order before applying a response. Moving all availability checks to the add button would lose refreshes triggered by other cart changes. The test verifies that only the active controller makes a request and that a response arriving after navigation is discarded.
+
+## RES-104 · Refresh races with pagination
+
+Refresh reset the page counter before its request completed, while an older pagination request could still append items or roll back the shared cursor. A refresh now invalidates earlier pagination requests. The cursor advances only after a successful response for the current feed, and failures leave the last successful page available for retry. Deduplicating by ID would hide duplicate cards while still allowing stale responses to change the cursor and footer. The test controls the response order and verifies all three pages appear exactly once.
+
+## RES-105 · Home scroll performance and image memory
+
+Each scroll offset update rebuilt the entire scaffold and recreated the feed's full list of card widgets. Full-resolution image decodes also consumed cache memory regardless of display size. The feed now builds cards lazily with a sliver, scroll-dependent state updates only at the app bar and button thresholds, and network images request a decode width based on the available display size and device pixel ratio. Widths are bucketed in 64-pixel increments to reuse cache entries across nearby layout sizes. Unbounded layouts retain the default decode behavior. Lowering Flutter's global cache limit would also affect unrelated screens and would leave the unnecessary builds and oversized decodes in place.
+
+The widget regression uses a 100-deal feed, checks that scrolling across the app bar threshold preserves the visible card instance, and verifies that the image has a decode width. Flutter detected no Android or iOS target in the test environment, so I could not capture before-and-after DevTools frame and memory measurements.
+
+## RES-106 · Bangkok pickup time and calendar day
+
+Formatting used the UTC hour directly, and the filter compared only the day of the month against the device clock. The display and filter now use UTC+07:00, matching the market offset used by the simulated backend. The filter compares year, month, and day and retains its documented start-date behavior for overnight windows. Device-local conversion would produce different results for a customer outside Thailand. The tests cover UTC-to-Bangkok date rollover, identical day numbers in different months or years, and overnight display.
+
+## RES-107 · Deal deep links have no in-memory model
+
+Catalog navigation passed a `DealModel`, but a deep link supplies a query ID. The details page now accepts the existing model when it matches the route ID and fetches by ID for links. While a request is pending it shows progress. A failed request can be retried, and a malformed ID is handled without a cast exception. Each route has its own controller so a link can open over another details page. Requiring the home feed to supply every linked deal would fail to open items on unloaded pages. The tests exercise lookup, retry, analytics attribution, adding the linked deal to the bag, and returning to it after opening a second link.
+
+## Design questions
+
+**Q1.** A GetX controller is initialized and closed by dependency registration and route ownership. A widget's `State` is created, updated, and disposed by Flutter when its element changes. RES-102 belongs to widget disposal because the timer updates widget state. RES-103 belongs to controller closure because its worker subscribes to a session-wide service.
+
+**Q2.** An `Obx` that observes a fast-changing value can rebuild everything returned by its builder. On Home, the scroll offset affected the app bar shadow and scroll-to-top button. Each now observes only its own threshold, and the body observes feed data and filter state.
+
+**Q3.** Give the date predicate an explicit reference instant and assert concrete results around Bangkok midnight. A pickup starting at 23:00 UTC on January 31 should display 06:00 and match February 1 in Bangkok. Use identical day numbers in different months and years to catch a partial comparison.
+
+## AI usage
+
+Codex traced the code, implemented the fixes, and authored tests. Two initial assumptions changed after reading the code. The idea of using the device timezone for pickup dates was replaced after finding the market offset in the API. A proposed mobile route based on the app's configured initial route was incomplete because Flutter gives the platform's launch route precedence. GetX already extracts the path and query parameters from the full URI, so the implementation retains the existing app entry point and verifies platform launch in a widget test.
+
+## Time spent
+
+Approximately 8 minutes of elapsed Codex work, including SDK setup and verification. With another day I would profile the original and fixed home feed on a mid-range Android device using the same scroll sequence and compare frame times and decoded image memory in DevTools.

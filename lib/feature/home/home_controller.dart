@@ -15,13 +15,16 @@ class HomeController extends GetxController {
   final flashDeals = <DealModel>[].obs;
   final isLoading = true.obs;
   final todayOnly = false.obs;
-  final scrollOffset = 0.0.obs;
+  final showAppBarShadow = false.obs;
+  final showScrollToTop = false.obs;
 
   final scrollController = ScrollController();
   final refreshController = RefreshController();
 
   int _page = 1;
   int _totalPages = 1;
+  int _generation = 0;
+  bool _refreshing = false;
   bool _isFetchingMore = false;
 
   bool get hasMore => _page < _totalPages;
@@ -38,7 +41,9 @@ class HomeController extends GetxController {
   }
 
   void _onScroll() {
-    scrollOffset.value = scrollController.offset;
+    final offset = scrollController.offset;
+    showAppBarShadow.value = offset > 4;
+    showScrollToTop.value = offset > 800;
   }
 
   Future<void> _initialLoad() async {
@@ -48,39 +53,61 @@ class HomeController extends GetxController {
     } catch (e) {
       LogService.error('initial load failed', e);
     }
-    isLoading.value = false;
+    if (!isClosed) isLoading.value = false;
   }
 
   Future<void> _loadFlashDeals() async {
-    flashDeals.assignAll(await dealRepo.fetchFlashDeals());
+    final fresh = await dealRepo.fetchFlashDeals();
+    if (!isClosed) flashDeals.assignAll(fresh);
   }
 
   Future<void> refreshDeals() async {
-    _page = 1;
-    final res = await dealRepo.fetchDeals(page: 1);
-    _totalPages = res.totalPages;
-    deals.assignAll(res.items);
-    refreshController.refreshCompleted();
+    if (_refreshing || isClosed) return;
+    _refreshing = true;
+    _generation++;
+    _isFetchingMore = false;
+    try {
+      final res = await dealRepo.fetchDeals(page: 1);
+      if (isClosed) return;
+      _page = res.page;
+      _totalPages = res.totalPages;
+      deals.assignAll(res.items);
+      refreshController.refreshCompleted();
+      refreshController.loadComplete();
+    } catch (e) {
+      LogService.error('refresh failed', e);
+      if (!isClosed) {
+        refreshController.refreshFailed();
+        refreshController.loadComplete();
+      }
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> loadMore() async {
-    if (_isFetchingMore) return;
+    if (_refreshing || _isFetchingMore || isClosed) return;
     if (!hasMore) {
       refreshController.loadNoData();
       return;
     }
     _isFetchingMore = true;
-    _page++;
+    final generation = _generation;
     try {
-      final res = await dealRepo.fetchDeals(page: _page);
+      final res = await dealRepo.fetchDeals(page: _page + 1);
+      if (isClosed || generation != _generation) return;
+      _page = res.page;
       _totalPages = res.totalPages;
       deals.addAll(res.items);
+      refreshController.loadComplete();
     } catch (e) {
       LogService.error('loadMore failed', e);
-      _page--;
+      if (!isClosed && generation == _generation) {
+        refreshController.loadFailed();
+      }
+    } finally {
+      if (generation == _generation) _isFetchingMore = false;
     }
-    _isFetchingMore = false;
-    refreshController.loadComplete();
   }
 
   void scrollToTop() {
