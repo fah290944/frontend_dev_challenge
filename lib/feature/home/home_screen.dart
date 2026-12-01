@@ -5,6 +5,7 @@ import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../app_config.dart';
 import '../../routes/routes.dart';
 import '../shared_widget/deal_card.dart';
+import '../shared_widget/deal_impression.dart';
 import '../shared_widget/shimmer_deal_card.dart';
 import 'home_controller.dart';
 import 'widget/flash_deals_section.dart';
@@ -108,8 +109,16 @@ class HomeScreen extends GetView<HomeController> {
               ),
               SliverList.builder(
                 itemCount: visibleDeals.length,
-                itemBuilder: (context, index) =>
-                    DealCard(deal: visibleDeals[index]),
+                itemBuilder: (context, index) {
+                  final deal = visibleDeals[index];
+                  return DealImpression(
+                    key: ValueKey(deal.id),
+                    dealId: deal.id,
+                    source: DealImpressionSource.homeFeed,
+                    position: index,
+                    child: DealCard(deal: deal),
+                  );
+                },
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],

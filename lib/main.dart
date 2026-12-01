@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import 'app_config.dart';
 import 'repository/deal_repo.dart';
@@ -17,8 +18,10 @@ Future<void> main() async {
 }
 
 Future<void> initDependencies() async {
-  await Get.putAsync(() => FakeApiService().init(), permanent: true);
-  Get.put(AnalyticsService(), permanent: true);
+  final api =
+      await Get.putAsync(() => FakeApiService().init(), permanent: true);
+  VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  Get.put(AnalyticsService(sendBatch: api.sendAnalyticsBatch), permanent: true);
   Get.put(
     CartService(onFlashDealsExpired: (deals) {
       final message = deals.length == 1

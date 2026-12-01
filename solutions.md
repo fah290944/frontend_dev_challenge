@@ -38,6 +38,14 @@ The bag checks deadlines when adding items and before starting checkout. It sche
 
 Unit tests cover formatting and exact-deadline rejection. Widget tests drive 100 mounted countdowns and verify that a normal tick changes the labels without rebuilding the cards, then check that expiry disables them. A fake clock also verifies timed bag removal, quantity updates, and expiry notices. The rebuild check is automated. Frame and memory profiling for this feature is pending.
 
+## F-2 · Deal impressions
+
+The home feed, flash rail, and search each wrap their mounted cards in a visibility detector. A card starts a one-second timer when at least half of its area is visible. Falling below half, leaving the foreground, or covering the route cancels that timer. Visibility callbacks run at the end of each rendered frame so a brief dip between frames sampled by a slower interval does not count toward the dwell. Scrolling updates the measurement without rebuilding the card, and a recorded card disables its detector.
+
+The session-wide analytics service deduplicates by deal ID and records the source and zero-based position of the first qualifying card. Impressions appear immediately in Analytics debug and wait in a separate upload queue. The queue sends at 10 impressions or 15 seconds after its first event. An in-flight batch does not reset the deadline for new arrivals. A failed batch stays in memory and retries after 15 seconds. A new app session starts with an empty queue and deduplication set. Timing from the first visible pixel would overcount barely visible cards. Deduplicating in each screen would overcount the same deal appearing in multiple surfaces.
+
+Tests cover the 50% boundary, interrupted dwell during scrolling and navigation, the debug screen, deduplication across sources, both batching triggers, and retry while new events are waiting. Device-level frame profiling is pending.
+
 ## Design questions
 
 **Q1.** A GetX controller is initialized and closed by dependency registration and route ownership. A widget's `State` is created, updated, and disposed by Flutter when its element changes. RES-102 belongs to widget disposal because the timer updates widget state. RES-103 belongs to controller closure because its worker subscribes to a session-wide service.

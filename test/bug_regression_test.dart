@@ -177,6 +177,7 @@ void main() {
 
   testWidgets('RES-105 feed builds lazily and scroll preserves visible cards',
       (tester) async {
+    Get.put(AnalyticsService());
     final repo = _DealRepo();
     final controller = Get.put(HomeController(dealRepo: repo));
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
