@@ -108,7 +108,7 @@ class FlashDealsSection extends StatelessWidget {
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
-                                                child: FlashSaleCountdown(
+                                                child: DeadlineCountdown(
                                                     endsAt:
                                                         deal.flashSaleEndsAt!,
                                                     style: TextStyle(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app_config.dart';
+import '../shared_widget/flash_sale_countdown.dart';
 import '../shared_widget/the_network_image.dart';
 import 'cart_controller.dart';
 
@@ -14,6 +15,7 @@ class CartScreen extends GetView<CartController> {
     return Scaffold(
       appBar: AppBar(title: const Text('My bag')),
       body: Obx(() {
+        final isCheckingOut = cart.isCheckingOut.value;
         if (cart.items.isEmpty) {
           return const Center(child: Text('Your bag is empty'));
         }
@@ -22,6 +24,7 @@ class CartScreen extends GetView<CartController> {
           itemCount: cart.items.length,
           itemBuilder: (context, index) {
             final item = cart.items[index];
+            final expiry = item.reservationExpiresAt;
             return Card(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               color: Colors.white,
@@ -45,17 +48,22 @@ class CartScreen extends GetView<CartController> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600)),
+                                  fontSize: 14.5, fontWeight: FontWeight.w600)),
                           Text(item.deal.storeName,
                               style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: Colors.grey.shade600)),
+                                  fontSize: 12.5, color: Colors.grey.shade600)),
                           Text('฿${item.deal.price.toStringAsFixed(0)} each',
                               style: const TextStyle(
                                   fontSize: 13,
                                   color: AppConfig.primaryGreen,
                                   fontWeight: FontWeight.w600)),
+                          if (expiry != null)
+                            DeadlineCountdown(
+                              endsAt: expiry,
+                              subject: 'Stock hold',
+                              prefix: 'Hold expires in ',
+                            ),
+                          if (item.isReserving) const Text('Reserving stock…'),
                         ],
                       ),
                     ),
@@ -64,15 +72,21 @@ class CartScreen extends GetView<CartController> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => cart.decrement(item.deal.id),
+                          onPressed: isCheckingOut
+                              ? null
+                              : () => cart.decrement(item.deal.id),
                         ),
                         Text('${item.quantity}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold)),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.add_circle_outline),
-                          onPressed: () => cart.add(item.deal),
+                          onPressed: isCheckingOut ||
+                                  item.isReserving ||
+                                  item.quantity >= item.deal.quantityLeft
+                              ? null
+                              : () => cart.add(item.deal),
                         ),
                       ],
                     ),
@@ -85,6 +99,8 @@ class CartScreen extends GetView<CartController> {
       }),
       bottomNavigationBar: Obx(() {
         if (cart.items.isEmpty) return const SizedBox.shrink();
+        final isCheckingOut = cart.isCheckingOut.value;
+        final isReserving = cart.hasPendingReservations;
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           color: Colors.white,
@@ -103,15 +119,14 @@ class CartScreen extends GetView<CartController> {
               const SizedBox(width: 24),
               Expanded(
                 child: FilledButton(
-                  onPressed: controller.isCheckingOut.value
-                      ? null
-                      : controller.checkout,
-                  child: controller.isCheckingOut.value
+                  onPressed:
+                      isCheckingOut || isReserving ? null : controller.checkout,
+                  child: isCheckingOut
                       ? const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Checkout'),
+                      : Text(isReserving ? 'Reserving…' : 'Checkout'),
                 ),
               ),
             ],

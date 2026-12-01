@@ -46,6 +46,16 @@ The session-wide analytics service deduplicates by deal ID and records the sourc
 
 Tests cover the 50% boundary, interrupted dwell during scrolling and navigation, the debug screen, deduplication across sources, both batching triggers, and retry while new events are waiting. Device-level frame profiling is pending.
 
+## F-3 · Stock reservations
+
+The bag adds a pending unit immediately and confirms it with the existing reservation API. If the request fails, the bag removes only that pending unit, preserves any confirmed units, and explains what happened. The same line accepts one pending addition at a time. Other lines can reserve independently. If the user removes a line before its request completes, a late confirmation is released instead of bringing the line back.
+
+Each unit has its own hold. This lets the bag decrease a line by releasing exactly one ID and avoids requesting replacement stock while still holding the original allocation. The cart groups units visually by deal. Checkout flattens them into one API entry per reservation and passes every ID. The line countdown shows the next hold to expire. Only due units are removed, and the bag shows a notice. A flash expiry still removes the whole line and releases its holds.
+
+Checkout starts only with confirmed holds and locks the bag while the request is in progress. Local expiry processing waits for the response so the client does not release a hold that the request still needs. If the server returns 410, it does not identify which ID failed. The client clears the submitted holds and asks the user to re-add the items. Other failures preserve holds that are still valid. A failed release is logged and the server deadline remains the fallback. Holds exist in memory for the current session.
+
+Tests cover optimistic confirmation, 409 rollback, quantities, late responses, exact checkout payloads, timed removal of individual units, and a 410 response that arrives during checkout.
+
 ## Design questions
 
 **Q1.** A GetX controller is initialized and closed by dependency registration and route ownership. A widget's `State` is created, updated, and disposed by Flutter when its element changes. RES-102 belongs to widget disposal because the timer updates widget state. RES-103 belongs to controller closure because its worker subscribes to a session-wide service.

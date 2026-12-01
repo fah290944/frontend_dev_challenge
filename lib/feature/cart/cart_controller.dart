@@ -11,29 +11,33 @@ class CartController extends GetxController {
 
   CartController({required this.cartService, required this.orderRepo});
 
-  final isCheckingOut = false.obs;
-
   Future<void> checkout() async {
-    if (isCheckingOut.value) return;
-    cartService.removeExpiredFlashDeals();
-    if (cartService.items.isEmpty) return;
-    isCheckingOut.value = true;
+    final snapshot = cartService.beginCheckout();
+    if (snapshot == null) return;
+    var discardSubmittedHolds = false;
     try {
-      final order = await orderRepo.checkout(cartService.items.toList());
-      cartService.clear();
+      final order = await orderRepo.checkout(snapshot);
+      discardSubmittedHolds = true;
       Get.snackbar(
         'Order confirmed',
         'Order #${order.id} — pick up soon!',
         snackPosition: SnackPosition.BOTTOM,
       );
-    } on ApiException catch (e) {
+    } catch (e) {
       LogService.error('checkout failed', e);
+      discardSubmittedHolds = e is ApiException && e.statusCode == 410;
+      final message = discardSubmittedHolds
+          ? 'A stock hold expired. Add your items again to place a new order.'
+          : e is ApiException
+              ? e.message
+              : 'We could not place your order. Please try again.';
       Get.snackbar(
         'Checkout failed',
-        e.message,
+        message,
         snackPosition: SnackPosition.BOTTOM,
       );
+    } finally {
+      cartService.endCheckout(discardSubmittedHolds: discardSubmittedHolds);
     }
-    isCheckingOut.value = false;
   }
 }

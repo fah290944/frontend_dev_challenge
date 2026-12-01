@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rescu/feature/shared_widget/flash_sale_countdown.dart';
+import 'package:rescu/repository/order_repo.dart';
 import 'package:rescu/model/deal_model.dart';
 import 'package:rescu/service/cart_service.dart';
+
+import 'support/reservation_api.dart';
 
 DealModel _deal(int id, {DateTime? expires}) => DealModel.fromJson({
       'id': id,
@@ -25,9 +28,12 @@ void main() {
     expect(flashSaleLabel(const Duration(seconds: -1)), 'Expired');
   });
 
-  test('cart rejects flash deals at or after the deadline', () {
+  test('cart rejects flash deals at or after the deadline', () async {
     final now = DateTime.utc(2026, 12, 2, 3);
-    final cart = CartService(now: () => now);
+    final cart = CartService(
+      orderRepo: OrderRepo(api: ReservationApi(now: () => now)),
+      now: () => now,
+    );
     expect(cart.add(_deal(1, expires: now)), isFalse);
     expect(
         cart.add(_deal(2, expires: now.subtract(const Duration(seconds: 1)))),
@@ -35,6 +41,8 @@ void main() {
     expect(cart.add(_deal(3)), isTrue);
     expect(cart.items.single.deal.id, 3);
     expect(cart.itemCount.value, 1);
+    await Future<void>.delayed(Duration.zero);
+    cart.onClose();
   });
 
   testWidgets('cart removes due items and sends a notice at each deadline',
@@ -42,6 +50,7 @@ void main() {
     var now = DateTime.utc(2026, 12, 2, 3);
     final notices = <List<int>>[];
     final cart = CartService(
+      orderRepo: OrderRepo(api: ReservationApi(now: () => now)),
       now: () => now,
       onFlashDealsExpired: (deals) {
         notices.add(deals.map((deal) => deal.id).toList());
@@ -51,6 +60,7 @@ void main() {
     final first = _deal(1, expires: now.add(const Duration(seconds: 1)));
     final second = _deal(2, expires: now.add(const Duration(seconds: 2)));
     expect(cart.add(first), isTrue);
+    await tester.pump();
     expect(cart.add(first), isTrue);
     expect(cart.add(second), isTrue);
     expect(cart.add(_deal(3)), isTrue);
@@ -72,6 +82,7 @@ void main() {
       [1],
       [2],
     ]);
+    cart.onClose();
   });
 
   testWidgets('100 countdown labels update without rebuilding card content',
@@ -93,7 +104,7 @@ void main() {
                 cardBuilds++;
                 return InkWell(
                   onTap: expired ? null : () {},
-                  child: FlashSaleCountdown(endsAt: deadline, clock: clock),
+                  child: DeadlineCountdown(endsAt: deadline, clock: clock),
                 );
               },
             ),

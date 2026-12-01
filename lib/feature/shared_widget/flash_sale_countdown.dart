@@ -54,16 +54,20 @@ String flashSaleLabel(Duration remaining) {
       : minutesAndSeconds;
 }
 
-class FlashSaleCountdown extends StatelessWidget {
+class DeadlineCountdown extends StatelessWidget {
   final DateTime endsAt;
   final TextStyle? style;
   final FlashSaleClock? clock;
+  final String subject;
+  final String prefix;
 
-  const FlashSaleCountdown({
+  const DeadlineCountdown({
     super.key,
     required this.endsAt,
     this.style,
     this.clock,
+    this.subject = 'Flash sale',
+    this.prefix = '',
   });
 
   @override
@@ -71,13 +75,16 @@ class FlashSaleCountdown extends StatelessWidget {
         endsAt: endsAt,
         clock: clock,
         rebuildEachTick: true,
-        builder: (context, remaining) => Text(
-          flashSaleLabel(remaining),
-          style: style,
-          semanticsLabel: remaining <= Duration.zero
-              ? 'Flash sale expired'
-              : 'Flash sale ends in ${flashSaleLabel(remaining)}',
-        ),
+        builder: (context, remaining) {
+          final expired = remaining <= Duration.zero;
+          final label = flashSaleLabel(remaining);
+          return Text(
+            expired ? label : '$prefix$label',
+            style: style,
+            semanticsLabel:
+                expired ? '$subject expired' : '$subject ends in $label',
+          );
+        },
       );
 }
 

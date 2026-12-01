@@ -15,10 +15,15 @@ import 'package:rescu/model/deal_model.dart';
 import 'package:rescu/model/paged_response_model.dart';
 import 'package:rescu/model/pickup_window_model.dart';
 import 'package:rescu/repository/deal_repo.dart';
+import 'package:rescu/repository/order_repo.dart';
 import 'package:rescu/routes/routes.dart';
 import 'package:rescu/service/analytics_service.dart';
 import 'package:rescu/service/cart_service.dart';
 import 'package:rescu/service/fake_api_service.dart';
+
+import 'support/reservation_api.dart';
+
+CartService _cart() => CartService(orderRepo: OrderRepo(api: ReservationApi()));
 
 class _DealRepo extends DealRepo {
   _DealRepo() : super(api: FakeApiService());
@@ -111,7 +116,7 @@ void main() {
   testWidgets('RES-103 closed details stop watching cart changes',
       (tester) async {
     final repo = _DealRepo();
-    final cart = CartService();
+    final cart = _cart();
     final analytics = AnalyticsService();
     final first = Get.put(
       DealDetailsController(
@@ -146,6 +151,7 @@ void main() {
     availability.complete(_deal(2, quantity: 1));
     await tester.pump();
     expect(second.quantityLeft, 3);
+    cart.onClose();
   });
 
   testWidgets('RES-104 refresh invalidates an in-flight page', (tester) async {
@@ -223,7 +229,7 @@ void main() {
     final analytics = AnalyticsService();
     final controller = DealDetailsController(
       dealRepo: repo,
-      cartService: CartService(),
+      cartService: _cart(),
       analytics: analytics,
       dealId: int.tryParse(route.queryParameters['id']!),
       source: route.queryParameters['source']!,
@@ -251,7 +257,7 @@ void main() {
     addTearDown(dispatcher.clearDefaultRouteNameTestValue);
     final repo = _DealRepo();
     Get.put<DealRepo>(repo);
-    final cart = Get.put(CartService());
+    final cart = Get.put(_cart());
     final analytics = Get.put(AnalyticsService());
     await tester.pumpWidget(const RescuApp());
     await tester.pump();
@@ -273,5 +279,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Deal 42'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+    cart.onClose();
   });
 }

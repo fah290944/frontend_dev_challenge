@@ -53,7 +53,7 @@ class DealCard extends StatelessWidget {
                             : Colors.red.shade600,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: FlashSaleCountdown(
+                      child: DeadlineCountdown(
                         endsAt: deal.flashSaleEndsAt!,
                         style: const TextStyle(
                             color: Colors.white,

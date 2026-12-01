@@ -22,22 +22,30 @@ Future<void> initDependencies() async {
       await Get.putAsync(() => FakeApiService().init(), permanent: true);
   VisibilityDetectorController.instance.updateInterval = Duration.zero;
   Get.put(AnalyticsService(sendBatch: api.sendAnalyticsBatch), permanent: true);
+  final orderRepo = Get.put(OrderRepo(api: api), permanent: true);
   Get.put(
-    CartService(onFlashDealsExpired: (deals) {
-      final message = deals.length == 1
-          ? '${deals.single.name} was removed from your bag.'
-          : '${deals.length} expired deals were removed from your bag.';
-      Get.snackbar(
-        'Flash sale expired',
+    CartService(
+      orderRepo: orderRepo,
+      onReservationNotice: (message) => Get.snackbar(
+        'Stock hold',
         message,
         snackPosition: SnackPosition.BOTTOM,
-      );
-    }),
+      ),
+      onFlashDealsExpired: (deals) {
+        final message = deals.length == 1
+            ? '${deals.single.name} was removed from your bag.'
+            : '${deals.length} expired deals were removed from your bag.';
+        Get.snackbar(
+          'Flash sale expired',
+          message,
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      },
+    ),
     permanent: true,
   );
   Get.lazyPut(() => DealRepo(api: Get.find()), fenix: true);
   Get.lazyPut(() => StoreRepo(api: Get.find()), fenix: true);
-  Get.lazyPut(() => OrderRepo(api: Get.find()), fenix: true);
 }
 
 class RescuApp extends StatelessWidget {

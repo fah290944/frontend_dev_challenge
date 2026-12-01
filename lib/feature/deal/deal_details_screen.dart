@@ -91,7 +91,7 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
                     ],
                   ),
                   if (deal.flashSaleEndsAt != null)
-                    FlashSaleCountdown(
+                    DeadlineCountdown(
                       endsAt: deal.flashSaleEndsAt!,
                       style: const TextStyle(
                         color: Colors.red,
@@ -170,11 +170,22 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
           width: double.infinity,
           child: FlashSaleAvailability(
             endsAt: deal.flashSaleEndsAt,
-            builder: (context, expired) => FilledButton.icon(
-              onPressed: expired ? null : controller.addToCart,
-              icon: const Icon(Icons.add_shopping_cart),
-              label: Text(expired ? 'Expired' : 'Add to bag'),
-            ),
+            builder: (context, expired) => Obx(() {
+              final cart = controller.cartService;
+              final reserving = cart.isReserving(deal.id);
+              final checkingOut = cart.isCheckingOut.value;
+              return FilledButton.icon(
+                onPressed: expired || reserving || checkingOut
+                    ? null
+                    : controller.addToCart,
+                icon: const Icon(Icons.add_shopping_cart),
+                label: Text(expired
+                    ? 'Expired'
+                    : reserving
+                        ? 'Reserving stock…'
+                        : 'Add to bag'),
+              );
+            }),
           ),
         ),
       ),

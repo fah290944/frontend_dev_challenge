@@ -3,13 +3,24 @@ import 'reservation_model.dart';
 
 class CartItemModel {
   final DealModel deal;
-  int quantity;
+  final List<ReservationModel> reservations;
+  bool isReserving = false;
 
-  /// Stock hold for this line item. The starter app does not reserve stock —
-  /// see the "Reservations" feature task.
-  ReservationModel? reservation;
+  CartItemModel({
+    required this.deal,
+    Iterable<ReservationModel> reservations = const [],
+  }) : reservations = reservations.toList();
 
-  CartItemModel({required this.deal, this.quantity = 1, this.reservation});
+  int get quantity => reservations.length + (isReserving ? 1 : 0);
+
+  DateTime? get reservationExpiresAt {
+    DateTime? earliest;
+    for (final reservation in reservations) {
+      final end = reservation.expiresAt;
+      if (earliest == null || end.isBefore(earliest)) earliest = end;
+    }
+    return earliest;
+  }
 
   num get lineTotal => deal.price * quantity;
 }
